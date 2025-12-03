@@ -56,7 +56,10 @@ chmod +x build-macos.sh
 **Manual Build on macOS:**
 ```bash
 # Set PKG_CONFIG_PATH to find GTK4 libraries
+# For Intel Macs:
 export PKG_CONFIG_PATH="/usr/local/opt/gtk4/lib/pkgconfig:/usr/local/opt/libadwaita/lib/pkgconfig:$PKG_CONFIG_PATH"
+# For Apple Silicon Macs:
+export PKG_CONFIG_PATH="/opt/homebrew/opt/gtk4/lib/pkgconfig:/opt/homebrew/opt/libadwaita/lib/pkgconfig:$PKG_CONFIG_PATH"
 
 # Build the project
 cargo build --release
@@ -115,10 +118,10 @@ Common addresses are simplified for readability:
 ### macOS
 1. Uses `lsof -i -n -P` to get active network connections
 2. Parses lsof output for process information and connection details
-3. Uses `ps` command for additional process information
+3. Uses `netstat -b -i en0` to approximate network I/O activity
 4. Updates GTK4 interface every second with current connection state
 
-**Note:** I/O rate statistics on macOS are currently limited compared to Linux due to platform API differences.
+**Note:** I/O rate statistics on macOS are currently approximations based on interface activity due to platform API limitations.
 
 ## Architecture
 

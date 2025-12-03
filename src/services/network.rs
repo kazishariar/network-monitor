@@ -192,25 +192,34 @@ impl NetworkService {
     /// Get I/O statistics for a process (macOS)
     #[cfg(target_os = "macos")]
     pub fn get_process_io(&self, pid: &str) -> ProcessIO {
-        // macOS doesn't have /proc/[pid]/io
-        // We'll use a simpler approach with ps or return approximations
-        // For now, we'll use netstat to get per-process network stats
-        // This is less accurate but provides similar functionality
-        
-        // Try to get network statistics from netstat
+        // macOS does not expose per-process network I/O via /proc.
+        // As an approximation, we return the total bytes transmitted/received
+        // on the primary network interface (en0). This provides a useful metric
+        // for overall network activity.
+        let interface = "en0";
         let output = Command::new("netstat")
-            .args(["-I", "en0", "-b"])
+            .args(["-b", "-i", interface])
             .output();
 
         if let Ok(output) = output {
             let stdout = String::from_utf8_lossy(&output.stdout);
-            // This is simplified - in a real implementation, we'd parse
-            // the netstat output more carefully
-            // For now, return zero as this requires more complex parsing
-            ProcessIO::zero()
-        } else {
-            ProcessIO::zero()
+            // Expected output format (columns):
+            // Name  Mtu   Network       Address            Ipkts Ierrs    Opkts Oerrs  Ibytes   Obytes
+            // en0   1500  <Link#4>      ...                12345 0        6789 0      1234567  7654321
+            for line in stdout.lines() {
+                if line.starts_with(interface) {
+                    let parts: Vec<&str> = line.split_whitespace().collect();
+                    // Ibytes is column 9, Obytes is column 10 (0-indexed)
+                    if parts.len() >= 10 {
+                        let rx_bytes = parts[8].replace(",", "").parse::<u64>().unwrap_or(0);
+                        let tx_bytes = parts[9].replace(",", "").parse::<u64>().unwrap_or(0);
+                        return ProcessIO::new(rx_bytes, tx_bytes);
+                    }
+                }
+            }
         }
+        // Fallback if parsing fails
+        ProcessIO::zero()
     }
 
     /// Get process command line (Linux)
